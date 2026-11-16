@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<html lang="ja-JP">
+    <head>
+        <link rel="icon" href="data:,">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>ぼすきー版ぶろるっくv2</title>
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    </head>
+    <body>
+        <div class="text-center mt-3 lh-lg">
+            <h1>ぼすきー版ぶろるっくv2</h1>
+            <div id="root">
+                <div id="cont0">
+                    <h3>ぼすきー版ぶろるっくv2を利用するには認証が必要です。</h3>
+                    ここで取得したアクセストークンをぼすきー以外に送信することはありません。<br>
+                    また、使用が済んだアクセストークンは速やかに無効化されます。<br>
+                    <noscript>
+                        このページはJavaScriptを使用しています。<br>
+                    </noscript>
+                    <div class="p-4 mx-auto"><button type="button" class="btn btn-outline-success" id="auth">認証する</button></div>
+                    <div id="mes"></div>
+                </div>
+            </div>
+        </div>
+        <script>
+            let DEBUG = false
+            let L = 100
+            {
+                const params = new URLSearchParams(document.location.search)
+                if(params.get("debug")||params.get("DEBUG"))DEBUG = true
+                if(params.get("v1")){L = 100000;alert("v1 mode")}
+            }
+            const host = "voskey.icalo.net"
+            const usersUrl = "https://userstext.invalid/"
+            const root = document.querySelector("#root")
+            const cont0 = document.querySelector("#cont0")
+            const cont1 = document.createElement("div")
+            const cont2 = document.createElement("div")
+            const bot = document.querySelector("#auth")
+            const mes = document.querySelector("#mes")
+            const mes1 = document.createElement("div")
+            const progress = document.createElement("div") // 仮 プログレスバーとかにする
+            {
+                const progcont = document.createElement("div")
+                progcont.className = "progress container-sm"
+                progress.className = "progress-bar"
+                progcont.appendChild(progress)
+                cont1.appendChild(progcont)
+            }
+            const modalplace = document.createElement("div")
+            const displayblock = document.createElement("div")
+            const detailsbutton = document.createElement("button")
+            let detaildisabled = true
+            const taball = document.createElement("div")
+            const thead = document.createElement("thead")
+            const tab = document.createElement("tbody")
+            {
+                const tabcont = document.createElement("table")
+                taball.className = "container-sm"
+                tabcont.className = "table table-bordered table-striped"
+                tabcont.appendChild(thead)
+                tabcont.appendChild(tab)
+                taball.appendChild(tabcont)
+            }
+            let userN
+            if(DEBUG){root.insertBefore(document.createTextNode("DEBUG MODE"),cont0)}
+            function sleep(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+            {
+                const blocktext = [
+                    "ブロックしているユーザーを表示",
+                    "ブロックしているユーザーの表示をやめる"
+                ]
+                detailsbutton.className = "btn btn-outline-danger"
+                detailsbutton.textContent = blocktext[0]
+                function genModal(node,fYes){
+                    const dia = document.createElement("dialog")
+                    dia.className = "border-2 rounded-2 border-danger-subtle"
+                    dia.addEventListener("click",(event)=>{
+                        const rect = dia.getBoundingClientRect();
+                        if(rect.top <= event.clientY
+                        && event.clientY <= rect.bottom 
+                        && rect.left <= event.clientX 
+                        && event.clientX <= rect.right)return
+                        dia.close()
+                    })
+                    const v = document.createElement("div")
+                    v.appendChild(node)
+                    dia.appendChild(v)
+                    const btns = document.createElement("div")
+                    btns.className = "text-end mt-4"
+                    {
+                        const butNo = document.createElement("button")
+                        butNo.className = "btn btn-outline-secondary"
+                        butNo.textContent = "いいえ"
+                        butNo.onclick = ()=>{dia.close()}
+                        const butYes = document.createElement("button")
+                        butYes.className = "btn btn-outline-danger"
+                        butYes.textContent = "はい"
+                        butYes.onclick = ()=>{dia.close();fYes()}
+                        btns.appendChild(butNo)
+                        btns.appendChild(butYes)
+                    }
+                    dia.appendChild(btns)
+                    return dia
+                }
+                let dia0
+                let dia1
+                let dia2
+                {
+                    const doc0 = new DocumentFragment()
+                    const h2 = document.createElement("h2")
+                    h2.textContent = "確認"
+                    const t = document.createTextNode("あなたをブロックしているユーザーを表示しますか？")
+                    doc0.appendChild(h2)
+                    doc0.appendChild(t)
+                    dia0 = genModal(doc0,()=>{dia1.showModal()})
+                }
+                {
+                    const doc1 = new DocumentFragment()
+                    const h2 = document.createElement("h2")
+                    h2.textContent = "確認"
+                    const t = document.createTextNode("ほんとうにいいですね？")
+                    doc1.appendChild(h2)
+                    doc1.appendChild(t)
+                    dia1 = genModal(doc1,()=>{dia2.showModal()})
+                }
+                {
+                    const doc2 = new DocumentFragment()
+                    const h2 = document.createElement("h2")
+                    h2.textContent = "確認"
+                    const t = document.createElement("strong")
+                    t.className = "text-danger"
+                    t.textContent = "こうかいしませんね？"
+                    doc2.appendChild(h2)
+                    doc2.appendChild(t)
+                    dia2 = genModal(doc2,()=>{
+                        detaildisabled = false
+                        detailsbutton.className = "btn btn-outline-primary"
+                        detailsbutton.textContent = blocktext[1]
+                        cont2.appendChild(taball)
+                    })
+                }
+                modalplace.appendChild(dia0)
+                modalplace.appendChild(dia1)
+                modalplace.appendChild(dia2)
+                detailsbutton.onclick = ()=>{
+                    if(detaildisabled){
+                        dia0.showModal()
+                    }else{
+                        detaildisabled = true
+                        detailsbutton.className = "btn btn-outline-danger"
+                        detailsbutton.textContent = blocktext[0]
+                        cont2.removeChild(taball)
+                    }
+                }
+            }
+            cont1.appendChild(mes1)
+            cont2.appendChild(modalplace)
+            cont2.appendChild(displayblock)
+            {
+                const detailsbuttondiv = document.createElement("div")
+                detailsbuttondiv.className = "mb-4"
+                detailsbuttondiv.appendChild(detailsbutton)
+                cont2.appendChild(detailsbuttondiv)
+            }
+            let session
+            let popup
+            let token
+            bot.onclick = ()=>{
+                bot.disabled = true
+                session = crypto.randomUUID()
+                try{
+                    let v = new URL("miauth/"+session,"https://"+host)
+                    v.searchParams.append("callback",new URL("callback.html",location.href))
+                    popup = window.open(v)
+                    mes.textContent = "開かれたページで認証をしてください。"
+                }catch{
+                    bot.disabled = false
+                }
+            }
+            window.addEventListener("message",async (event)=>{
+                if(event.origin !== location.origin)return
+                if(event.source !== popup)return
+                if(event.data !== session)return
+                const resp = await fetch(
+                    new URL(`api/miauth/${session}/check`,"https://"+host),
+                    {method:"POST"}
+                )
+                if(!resp.ok){
+                    mes.textContent = "認証に失敗しました。やり直してください。"
+                    bot.disabled = false
+                    return
+                }
+                mes.textContent = "認証に成功しました。"
+                const v = await resp.json()
+                token = v.token
+                const users = await findUsers()
+                if(users === false)return
+                root.removeChild(cont1)
+                root.appendChild(cont2)
+                displayResult(users)
+            })
+            function filterUser(user){
+                if(DEBUG){if(!user["isFollowing"])return null}
+                else {if(!user["isBlocked"])return null}
+                let res = [
+                    user["id"],
+                    user["username"],
+                    user["name"],
+                    user["avatarUrl"],
+                    user["followersCount"],
+                    user["followingCount"],
+                    user["notesCount"],
+                    user["isBlocking"]
+                ]
+                if(res[2] == null)res[2] = res[1]
+                return res
+            }
+            async function findUsers() {
+                root.removeChild(cont0)
+                bot.disabled = false
+                root.appendChild(cont1)
+                mes1.textContent = "ユーザーリストの取得中"
+                let userlist
+                try{
+                    userlist = await fetch(usersUrl,{method:"GET"})
+                    if(!userlist.ok){
+                        root.removeChild(cont1)
+                        mes.textContent = "ユーザーリストの取得に失敗しました。"
+                        root.appendChild(cont0)
+                        return false
+                    }
+                }catch{
+                    root.removeChild(cont1)
+                    mes.textContent = "ユーザーリストの取得に失敗しました。"
+                    root.appendChild(cont0)
+                    return false
+                }
+                mes1.textContent = "ブロックの確認中"
+                const userIds = (await userlist.text()).trim().split("\n")
+                const N = userIds.length
+                userN = N
+                let users = []
+                let sleeptime = 500
+                for(let i=0;i<N;){
+                    {
+                        const r = Math.floor(i*100/N)
+                        progress.style.width = `${r}%`
+                        progress.textContent = `${r} %`
+                    }
+                    const M = Math.min(N-i,L)
+                    let query = Array(M)
+                    for(let j=0;j<M;++j)query[j]=userIds[i++]
+                    let userspart
+                    while(true){
+                        const userresp = await fetch(
+                            new URL("api/users/show","https://"+host),
+                            {
+                                method: "POST",
+                                body: JSON.stringify({"userIds":query,"i":token}),
+                                headers: {'Content-Type': 'application/json'}
+                            }
+                        )
+                        if(!userresp.ok){
+                            await sleep(sleeptime)
+                            sleeptime *= 2
+                            continue
+                        }
+                        sleeptime = 500
+                        await sleep(sleeptime)
+                        userspart = await userresp.json()
+                        break
+                    }
+                    for(const user of userspart){
+                        const v = filterUser(user)
+                        if(v)users.push(v)
+                    }
+                }
+                while(true){
+                    const userresp = await fetch(
+                        new URL("api/i/revoke-token","https://"+host),
+                        {
+                            method: "POST",
+                            body: JSON.stringify({"token":token,"i":token}),
+                            headers: {'Content-Type': 'application/json'}
+                        }
+                    )
+                    if(!userresp.ok){
+                        await sleep(sleeptime)
+                        sleeptime *= 2
+                        continue
+                    }
+                    sleeptime = 1000
+                    mes1.textContent = "アクセストークンを無効化しました。"
+                    await sleep(sleeptime)
+                    break
+                }
+                {
+                    progress.style.width = `100%`
+                    progress.textContent = `100 %`
+                }
+                return users
+            } 
+            function displayResult(dat){
+                const W = 8
+                const keynames = ["id","username","name","avater","フォロワー数","フォロー数","ノート数","相互ブロック"]
+                let buttons
+                let buttonStatus
+                let t
+                let contents
+                let N
+                function cmpKey(v,assending){
+                    if(v===0||v===1||v===3){
+                        return (a,b)=>{
+                            if(dat[a][v] < dat[b][v])return -1*assending
+                            if(dat[a][v] > dat[b][v])return 1*assending
+                            return 0
+                        }
+                    }else if(v===2){
+                        return (a,b)=>{
+                            return dat[a][v].localeCompare(dat[b][v],"ja-JP")*assending
+                        }
+                    }else if(v>=4||v<=6){
+                        return (a,b)=>{return (dat[a][v]-dat[b][v])*assending}
+                    }else{
+                        return (a,b)=>{
+                            if(dat[a][v]===dat[b][v])return 0
+                            if(dat[a][v])return 1*assending
+                            return -1*assending
+                        }
+                    }
+                }
+                {
+                    const keys = document.createElement("tr")
+                    keys.className = "align-middle"
+                    buttons = Array(W)
+                    buttonStatus = new Int8Array(W)
+                    for(let i=0;i<W;++i){
+                        const th = document.createElement("th")
+                        const but = document.createElement("button")
+                        const buttxt = document.createElement("div")
+                        th.className = "p-0"
+                        th.scope = "col"
+                        but.className = "btn w-100 h-100 border-0"
+                        but.appendChild(document.createTextNode(keynames[i]))
+                        but.appendChild(buttxt)
+                        but.onclick = ()=>{
+                            if(buttonStatus[i] === 1)buttonStatus[i] = -1
+                            else buttonStatus[i] = 1
+                            for(let j=0;j<W;++j)if(i !== j)buttonStatus[j] = 0
+                            t.sort(cmpKey(i,buttonStatus[i]))
+                            render()
+                        }
+                        if(i===3)but.disabled = true
+                        th.appendChild(but)
+                        keys.appendChild(th)
+                        buttons[i] = buttxt
+                        buttonStatus[i] = 0
+                    }
+                    thead.appendChild(keys)
+                }
+                function render(){
+                    for(let i=0;i<W;++i){
+                        if(buttonStatus[i] === 1)buttons[i].textContent = "↓"
+                        else if(buttonStatus[i] === -1)buttons[i].textContent = "↑"
+                        else buttons[i].textContent = "⇅"
+                    }
+                    const res = new DocumentFragment()
+                    for(let i=0;i<N;++i){
+                        res.appendChild(contents[t[i]])
+                    }
+                    tab.replaceChildren(res)
+                    return
+                }
+                function fraction(p,q){
+                    const res = document.createElement("div")
+                    res.className = "p-3"
+                    {// p
+                        const cld = document.createElement("div")
+                        cld.className = "text-end"
+                        cld.style.transform = "translate(-40px,10px) scale(2.5,2.5)"
+                        cld.textContent = `${p}`
+                        res.appendChild(cld)
+                    }
+                    {// slash
+                        const cld = document.createElement("div")
+                        cld.className = "text-center"
+                        cld.style.transform = "translate(10px,0px) rotate(30deg) scale(2,2)"
+                        cld.textContent = "/"
+                        res.appendChild(cld)
+                    }
+                    { // q
+                       const cld = document.createElement("div")
+                        cld.className = "text-start"
+                        cld.style.transform = "translate(30px,-10px)"
+                        cld.textContent = `${q}`
+                        res.appendChild(cld)
+                    }
+                    return res
+                }
+                function main(){
+                    N = dat.length
+                    {
+                        const v = document.createElement("div")
+                        v.textContent = "今のあなたをブロックしているユーザー数は"
+                        displayblock.appendChild(v)
+                    }
+                    {
+                        const v = document.createElement("div")
+                        v.className = "d-flex justify-content-center align-items-center"
+                        v.appendChild(fraction(N,userN))
+                        displayblock.appendChild(v)
+                    }
+                    t = new Int32Array(N)
+                    for(let i=0;i<N;++i)t[i]=i
+                    preRender()
+                    render()
+                }
+                function preRender(){
+                    contents = Array(N)
+                    for(let i=0;i<N;++i){
+                        const v = document.createElement("tr")
+                        for(let j=0;j<W;++j){
+                            const w = document.createElement("td")
+                            w.className = "align-middle"
+                            let a
+                            if(j===0){
+                                a = document.createElement("a")
+                                a.href = new URL("users/"+dat[i][j],"https://"+host)
+                                a.textContent = dat[i][j]
+                            } else if(j===1){
+                                a = document.createElement("a")
+                                a.href = new URL("@"+dat[i][j],"https://"+host)
+                                a.textContent = dat[i][j]
+                            }else if(j===3){
+                                a = document.createElement("img")
+                                a.alt = `icon of ${dat[i][0]}`
+                                a.src = dat[i][j]
+                                a.width = 100
+                                a.height = 100
+                                a.className = "img-fluid"
+                            }else if(j===7){
+                                a = new DocumentFragment()
+                                if(dat[i][j])a.textContent = "はい"
+                                else a.textContent = "いいえ"
+                            }else{
+                                a = new DocumentFragment()
+                                a.textContent = `${dat[i][j]}`
+                            }
+                            w.appendChild(a)
+                            v.appendChild(w)
+                        }
+                        contents[i] = v
+                    }
+                }
+                main()
+            }
+        </script>
+    </body>
+</html>

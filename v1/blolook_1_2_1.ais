@@ -1,0 +1,335 @@
+/// @ 0.16.0
+
+//更新履歴
+//v1.0.0 初リリース
+//v1.0.1 なんか表示できないみたいなので応急処置
+//v1.1.0 ブロック情報はトークンを入力しないと取得できないことが分かったのでトークンを入力するよう修正 ログインの状態・uncoを最初に確認するように 一部関数を修正
+//v1.1.1 トークンに権限を要求する必要はない(トークンは必要)ことが分かったので修正 ブロックしているユーザーを表示するためには並び替えを選択しなければいけないことについての記述を強化
+//v1.1.1_20231001 ユーザーのリストを更新
+//v1.1.1_20231103 ユーザーのリストを更新
+//v1.1.2_20231103 相互ブロックかどうかを表示するように
+//v1.2.0 ユーザーのリストをPageから取得するように変更 項の区切りを半角スペースのみで表さないように変更
+//v1.2.1 ユーザーの表示の高速化
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+let unco = false
+
+let master = {
+	version: `1.2.1`,
+	creator: `@Higameshi@voskey.icalo.net`,
+	coffeeBreakTextColor: `c0ffee` //heyこれを見てる諸君、コーヒーブレイクしない？
+}
+
+//サーバーによって設定を変えるところ
+let rollingicon = ":takahashi_rotate_l:"//時間のかかる作業のときに表示する回転するもの、MFMも可
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//設定
+let limit = 100//1-100の間で設定できる
+let filter = {key: 'isBlocked', istrue: true}
+
+//デバッグ用
+//scratchpad上だとTHIS_URLがエラーになるので
+/*var THIS_URL = `https://misskeyplay.test`*/
+//デバッグ時は心を痛めないようにこっちを使う
+/*let filter = {key: 'isFollowing', istrue: true}*/
+
+//自分のサーバー情報を取得
+let myserver = Mk:api("meta", {detail: false})
+
+//ユーザーのリストを取得
+@item_list(offset) {
+	return {
+		limit: limit,
+		offset: offset,
+		sort: "+follower",//全件取得できるようになったら"-createdAt"にする
+		origin: "local"//今の仕様だとローカルのユーザーのみを取得する
+	}
+}
+
+@getuserlist(component) {//ここで取得するとレートリミットか何かで情報を取得できないみたいなのであらかじめ作成しておいたデータをPageから取得
+	let userspage = Mk:api("pages/show", {pageId: "9moxcrb9xd"})["content"]
+	var users = ""
+	each (let v, userspage) {
+		if v["id"] == "3a84008f-68eb-41ca-b109-c3d0f50430d0" { //後で内容を追加しても問題が生じないようにIDで確認
+			users = v["children"][0]["text"]
+			break
+		}
+	}
+	return Json:parse(users)
+}
+
+@getuserdetail(component, userlist, token) {//ユーザーの情報を取得する tokenが無いとブロックの情報は取得できない
+	Ui:get(component).update({text: "ユーザーの情報を取得中"})
+	let userlistwithdetails = Mk:api("users/show", {userIds: userlist}, token)
+	return userlistwithdetails
+}
+
+//ユーザーのリストを作成
+@makeuserlist(userlist, key, istrue) {//userlistのうち、keyがistrueなものを返す
+	var applicated_userlist = []
+	for (let i, userlist.len) {
+		if (Obj:get(userlist[i], key) == istrue) {//使うプロパティだけ用意する
+			applicated_userlist.push({
+				username: userlist[i]['username'],
+				host: userlist[i]['host'],
+				id: userlist[i]['id'],
+				followersCount: userlist[i]['followersCount'],
+				followingCount: userlist[i]['followingCount'],
+				notesCount: userlist[i]['notesCount'],
+				isBlocking: userlist[i]['isBlocking']
+			})
+		}
+	}
+	return applicated_userlist
+}
+
+//ノート関連
+@create_note(text) {
+	//投稿したいというなら下のコメントアウトを外すこと
+	/*
+	let creatednote = Mk:api("notes/create", {
+		visibility: "specified",//ダイレクト投稿(送信先を指定していないので誰にも届かない)
+		cw: `{Obj:get(myserver "name")}版ぶろるっく`,
+		text: text,
+	})
+	Mk:dialog("投稿しました", `{Obj:get(myserver, "uri")}/notes/{Obj:get(Obj:get(creatednote, 'createdNote'), 'id')}`, "success")
+	return 0
+	*/
+	Mk:dialog('投稿はできません', `投稿機能は付いていません{Str:lf}$[scale.x=0,y=0 どうしても投稿したいというならソースコードを見てください]`, "error")
+	return 0
+}
+
+@gettoken() {//tokenを聞いて取得する ゴママヨ
+	var token = ""
+	Ui:render([
+		Ui:C:container({align: 'center', children: [
+			Ui:C:text({text: 'アクセストークンが必要です' bold: true size: 1.2}),
+			Ui:C:container({align: 'left', borderWidth: 4, padding: 18, bgColor: 'var(--bg, #884)', rounded: true, children: [Ui:C:mfm({text: `APIアクセストークンが必要です(権限の付与は不要){Str:lf}アクセストークンは「設定 > API > アクセストークンを発行」で発行可能{Str:lf}**アクセストークンの取り扱いは慎重に……！**`})]}),
+			Ui:C:container({align: 'left', children: [Ui:C:textInput({label: "アクセストークン", caption: "ここにアクセストークンを入力してください", onInput: @(input){token = `{input}`}})]}),//念のためstrに変換してから渡す
+			Ui:C:button({text: "設定", primary: true, rounded: true, onClick: @() {
+				if (Mk:confirm("確認", `このアクセストークンでよろしいですか？:{Str:lf}<plain>​{token}​</plain>`, "question")) {//plainとゼロ幅文字で挟む
+					if (Obj:get(Mk:api("test", {required: true}, token), "required") == true) {//トークンの確認 正しくないトークンだと何も起こらない
+						Mk:dialog("成功", "トークンの設定に成功しました", "success")
+						display(token)
+					}
+				}
+			}})
+		]})
+	])
+}
+
+//確認のダイアログ(3回聞く)
+@confirm_display(buttonname, listconrainername, result) {
+	Ui:get(buttonname).update({disabled: true})
+	if (Mk:confirm("確認", "あなたをブロックしているユーザーを表示しますか？")) {
+		if (Mk:confirm("確認", "**ほんとうにいいですね？**")) {
+			Async:timeout(1000,@(){//1秒待機、Core:sleepが実装されたら書き直す
+				if (Mk:confirm("確認", "$[x2 $[fg.color=e22 **こうかいしませんね？**]]")) {
+					Ui:get(buttonname).update({text: 'ブロックしているユーザーを隠す', disabled: false, onClick: @(){hide_display(buttonname, listconrainername, result)}})
+					Ui:get(listconrainername).update({hidden: false})
+				} else {Ui:get(buttonname).update({disabled: false})}
+			})
+		} else {Ui:get(buttonname).update({disabled: false})}
+	} else {Ui:get(buttonname).update({disabled: false})}
+}
+
+//リストを隠す(確認はしない)
+@hide_display(buttonname, listconrainername, result) {
+	Ui:get(listconrainername).update({hidden: true})
+	Ui:get(buttonname).update({text: 'ブロックしているユーザーを表示', onClick: @(){confirm_display(buttonname, listconrainername, result)}})
+}
+
+//ホストの文字の変換
+@gethoststr(host) {
+	if (host == null) {
+		return ""
+	} else {
+		return `@{host}`
+	}
+}
+
+//並び替えの関数
+@num_lt(a,b) {//Str:ltのnum版
+	if (a<b) {
+		return -1
+	} elif (a>b) {
+		return 1
+	} else {
+		return 0
+	}
+}
+
+@num_gt(a,b) {//Str:gtのnum版
+	if (a>b) {
+		return -1
+	} elif (a<b) {
+		return 1
+	} else {
+		return 0
+	}
+}
+
+@bool_to_num(bool) {//boolをnumに変換
+	match true {//match式
+		bool==true => return 1
+		bool==false => return -1 //0でないことに注意
+		bool==null => return 0
+	}
+}
+
+@bool_lt(a,b) {//Str:ltのbool版
+	return num_lt(bool_to_num(a),bool_to_num(b))
+}
+
+@bool_gt(a,b) {//Str:gtのbool版
+	return num_gt(bool_to_num(a),bool_to_num(b))
+}
+
+//リストの並び替えと表示
+@list_display(result, result_show, value, foldername) {
+	@sort_plusfollower(a,b) {//"+follower"用
+		return num_gt(Obj:get(result[a], "followersCount"), Obj:get(result[b], "followersCount"))
+	}
+	@sort_minusfollower(a,b) {//"-follower"用
+		return num_lt(Obj:get(result[a], "followersCount"), Obj:get(result[b], "followersCount"))
+	}
+	@sort_plusfollowing(a,b) {//"+following"用
+		return num_gt(Obj:get(result[a], "followingCount"), Obj:get(result[b], "followingCount"))
+	}
+	@sort_minusfollowing(a,b) {//"-following"用
+		return num_lt(Obj:get(result[a], "followingCount"), Obj:get(result[b], "followingCount"))
+	}
+	@sort_plusnotes(a,b) {//"+notes"用
+		return num_gt(Obj:get(result[a], "notesCount"), Obj:get(result[b], "notesCount"))
+	}
+	@sort_minusnotes(a,b) {//"-notes"用
+		return num_lt(Obj:get(result[a], "notesCount"), Obj:get(result[b], "notesCount"))
+	}
+	@sort_plusmutual(a,b) {//"+isBlocking"用
+		return bool_gt(Obj:get(result[a], "isBlocking"), Obj:get(result[b], "isBlocking"))
+	}
+	@sort_minusmutual(a,b) {//"-isBlocking"用
+		return bool_lt(Obj:get(result[a], "isBlocking"), Obj:get(result[b], "isBlocking"))
+	}
+	//とりあえず描画
+	Ui:get(foldername).update({
+		title: '読み込み中……',
+		opened: false,
+		children: [Ui:C:mfm({text: `ちょっと待ってね{Str:lf}$[x2 {rollingicon}]`})]
+	})
+	var index = []
+	for (let i, result.len) {index.push(i)}
+	match true {//match式
+		value=="+follower" => index.sort(sort_plusfollower)
+		value=="-follower" => index.sort(sort_minusfollower)
+		value=="+following" => index.sort(sort_plusfollowing)
+		value=="-following" => index.sort(sort_minusfollowing)
+		value=="+notes" => index.sort(sort_plusnotes)
+		value=="-notes" => index.sort(sort_minusnotes)
+		value=="+isBlocking" => index.sort(sort_plusmutual)
+		value=="-isBlocking" => index.sort(sort_minusmutual)
+	}
+	var title = ""
+	match true {//ここの書き方何とかしたい
+		value=="+follower" => title = "フォロワー数(多い順)"
+		value=="-follower" => title = "フォロワー数(少ない順)"
+		value=="+following" => title = "フォロイー数(多い順)"
+		value=="-following" => title = "フォロイー数(少ない順)"
+		value=="+notes" => title = "ノート数(多い順)"
+		value=="-notes" => title = "ノート数(少ない順)"
+		value=="+isBlocking" => title = "相互ブロック(trueから)"
+		value=="-isBlocking" => title = "相互ブロック(falseから)"
+	}
+	var showlist = []
+	each (let i, index) {
+		showlist.push(result_show[i])
+	}
+	//ここから描画
+	Ui:get(foldername).update({
+		title: title,
+		children: [
+			Ui:C:container({
+				align: 'left',
+				children: [Ui:C:mfm({text: ["ユーザーid id フォロワー数 フォロイー数 ノート数 相互ブロック"].concat(showlist).join(Str:lf)})]
+			})
+		]
+	})
+}
+
+@makeshowlist(result) {//表示する文字列をユーザーごとにあらかじめ作っておく
+	var showlist = []
+	for (let i, result.len) {
+		showlist.push(`@{Obj:get(result[i], 'username')}{gethoststr(Obj:get(result[i], 'host'))} {Obj:get(result[i], 'id')} {Obj:get(result[i], 'followersCount')} {Obj:get(result[i], 'followingCount')} {Obj:get(result[i], 'notesCount')} {Json:stringify(Obj:get(result[i], 'isBlocking'))}`)
+	}
+	return showlist
+}
+
+@display(token) {//mainから分離
+	//ユーザーのリストを取得
+	Ui:render([
+		Ui:C:container({align: 'center', children: [
+			Ui:C:mfm({text: `**ユーザー情報を取得中……**{Str:lf}$[x2 {rollingicon}]`})
+			Ui:C:text({text: "​"}, "countalluser")
+		]})
+	])
+	let userlist = getuserdetail("countalluser", getuserlist("countalluser"), token)
+	Ui:get("countalluser").update({text: "取得が完了しました"})//Core:sleepが実装されたらこの文章が見えるようにする
+	let result = makeuserlist(userlist, Obj:get(filter, 'key'), Obj:get(filter, 'istrue'))
+	//結果を表示する
+	let result_text = `をブロックしているユーザー数は……{Str:lf}<center>{Str:lf}{Str:lf}$[sparkle $[tada.speed=2s $[flip.v $[tada.speed=2s $[flip.v $[position.x=0.25,y=-0.1 {result.len}]$[position.x=-0.25,y=0.1 $[scale.x=0.5,y=0.5 /{userlist.len}]]]]]]]{Str:lf}{Str:lf}{Str:lf}</center>`//日替わりブロックしているユーザーガチャはありません
+	let result_show = makeshowlist(result)
+	Ui:render([
+		Ui:C:container({align: 'left', children: [
+			Ui:C:mfm({text: `今のあなた{result_text}`})
+		]})
+		Ui:C:container({align: 'center', children: [
+			Ui:C:button({text: '投稿する', primary: true, rounded: true, onClick: @(){create_note(`今の私{result_text}{Str:lf}#{Obj:get(myserver, "name")}版ぶろるっく {THIS_URL} <small>ver.{master.version}</small>`)}}),
+			Ui:C:button({text: 'ブロックしているユーザーを表示', primary: false, rounded: false, disabled: false, onClick: @(){confirm_display("button_display_result", "result_container", result)}}, "button_display_result")
+		]})
+		Ui:C:container({align: 'center', hidden: true, borderWidth: 4, padding: 18, rounded: true, bgColor: 'var(--bg, #884)', children: [
+			Ui:C:select({
+				label: "並び替え",
+				items: [
+					{text: "フォロワー数(多い順)", value: "+follower"},
+					{text: "フォロワー数(少ない順)", value: "-follower"},
+					{text: "フォロイー数(多い順)", value: "+following"},
+					{text: "フォロイー数(少ない順)", value: "-following"},
+					{text: "ノート数(多い順)", value: "+notes"},
+					{text: "ノート数(少ない順)", value: "-notes"},
+					{text: "相互ブロック(trueから)", value: "+isBlocking"},
+					{text: "相互ブロック(falseから)", value: "-isBlocking"},
+				],
+				onChange: @(v){list_display(result, result_show, v, "result_folder")}
+			})
+			Ui:C:folder({
+				title: "並び替えを選択してください",
+				children: [Ui:C:text({text: "上のものから並び替えを選択してください"})],
+				opened: false
+			}, "result_folder")
+		]}, "result_container")
+	])
+}
+
+//uiの表示
+@main() {
+	if (USER_ID == null) {//ログインしていない場合
+		Mk:dialog(null, "ログインしてください。", "error")
+	} elif (unco) {
+		Mk:dialog("工事中", "ちょっと待ってね", "info")
+	} else {
+		if (Mk:confirm("確認", "あなたをブロックしているユーザー数を取得しますか？")) {
+			gettoken()
+		} else {
+			Ui:render([
+				Ui:C:container({align: 'center', children: [
+					Ui:C:mfm({text: `　賢明な判断だ。{Str:lf}{Str:lf}[**{Obj:get(myserver, "name")}に戻る**]({Obj:get(myserver, "uri")})`})//もっと良い文があったらそれにする
+				]})
+			])
+		}
+	}
+}
+
+main()

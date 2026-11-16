@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<html lang="ja-JP">
+    <head>
+        <link rel="icon" href="data:,">
+        <title>コールバック</title>
+    </head>
+    <body>
+        <span id="txt">コールバック用ページです。しばらくお待ちください。</span>
+        <script>
+            if(window.opener == null){window.location="./"}
+            else{
+                const session = new URLSearchParams(location.search).get("session")
+                window.opener.postMessage(session)
+                document.querySelector("#txt").textContent = "このタブを閉じてください。"
+                window.close()
+            }
+        </script>
+    </body>
+</html>
