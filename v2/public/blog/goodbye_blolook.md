@@ -2,6 +2,8 @@
 
 [html版](./goodbye_blolook.html) [md版](./goodbye_blolook.md)
 
+この記事は [ぼすきー Advent Calendar 2026](https://adventar.org/calendars/12726) 6日目の記事です。
+
 ## おことわり
 
 この記事では[本家ぶろるっく](https://blolook.osa-p.net/index.html)ではなく、かつて私が作成した[ぼすきー](https://voskey.icalo.net/)上での被ブロックの状態を確認できるPlay「ぼすきー版ぶろるっく」について書いてあります。また、以降の文章では「ぼすきー版ぶろるっく」を単に「ぶろるっく」と呼称することがあります。
@@ -54,4 +56,4 @@
 
 このままだとタイトル詐欺になってしまうので、[ぶろるっくの残骸](https://github.com/Higameshi/blolook-voskey/blob/main/v1/blolook_1_2_4.ais)を載せておく。当時のコードをMisskeyのscratchpadで動かそうとしてみたところAiScriptの仕様の変化により所々でエラーが発生していたのでそこだけ修正がなされている。
 
-ユーザーのリストを分割して少しづつサーバーに送るようにした[v2](https://example.com)も作成した。MisskeyのPlayを精力的に作成していたあの頃を思い出しながら1からhtmlを勉強して書いた。結局、こうして削除されることにより必要に迫られるまで私はコードを書き直すことはできなかったのだ。
+ユーザーのリストを分割して少しづつサーバーに送るようにした[v2](https://blolook-voskey.pages.dev/index.html)も作成した。MisskeyのPlayを精力的に作成していたあの頃を思い出しながら1からhtmlを勉強して書いた。結局、こうして削除されることにより必要に迫られるまで私はコードを書き直すことはできなかったのだ。
